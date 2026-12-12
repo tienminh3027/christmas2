@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiệp Noel</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Itim&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#07020a;--gold:#ffd25a;--pink:#b0307a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:'Itim',cursive}
+  #stage{position:relative;width:100%;height:100%;display:grid;place-items:center}
+  canvas{width:min(100vw,calc(100vh*16/9));height:auto;aspect-ratio:16/9;display:block}
+  h1{position:absolute;top:7%;left:0;right:0;margin:0;text-align:center;font:700 clamp(32px,6vw,84px) 'Dancing Script',cursive;
+     color:#ffe27a;text-shadow:0 0 8px #ffb300,0 0 24px #ff8a00,0 0 48px #ff5e00;pointer-events:none;animation:glow 3s ease-in-out infinite alternate}
+  @keyframes glow{to{text-shadow:0 0 5px #ffb300,0 0 14px #ff8a00,0 0 28px #ff5e00}}
+  #open{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);padding:10px 22px;border:2px solid var(--gold);border-radius:999px;
+        background:rgba(0,0,0,.55);color:var(--gold);font:inherit;font-size:clamp(15px,2vw,20px);cursor:pointer}
+  #open:hover,#open:focus-visible{background:var(--gold);color:#2a0710;outline:none}
+  #note{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);padding:16px}
+  #note.on{display:grid}
+  .paper{position:relative;width:min(420px,92vw);padding:56px 30px 34px;background:#fbf6ee;color:#3a2a3a;border-radius:4px;
+         box-shadow:10px 10px 0 #f4e9a8,0 20px 50px rgba(0,0,0,.6);transform:rotate(-1.5deg)}
+  .paper:before{content:"";position:absolute;top:-14px;right:36px;width:70px;height:30px;background:#f6a9c6;transform:rotate(6deg)}
+  .paper h2{margin:0 0 14px;text-align:center;font:700 32px 'Dancing Script',cursive;color:var(--pink)}
+  .paper p{margin:0 0 12px;text-align:center;font-size:18px;line-height:1.55;min-height:1.5em;white-space:pre-line}
+  #close{position:absolute;top:8px;left:10px;border:0;background:none;font:inherit;font-size:22px;color:#999;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){h1{animation:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1536" height="864" aria-label="Phòng khách Noel dạng đèn LED"></canvas>
+  <h1>Merry Christmas</h1>
+  <button id="open">Mở thiệp 💌</button>
+  <div id="note" role="dialog" aria-modal="true">
+    <div class="paper">
+      <button id="close" aria-label="Đóng">✕</button>
+      <h2>merry christmas 🎄</h2>
+      <p id="t1"></p><p id="t2"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ====== SỬA LỜI CHÚC Ở ĐÂY ====== */
+const MSG1 = "Sắp đến ngày lễ giáng sinh, trời đã bắt đầu lạnh rồi, bạn nhớ mặc đồ ấm vào nhaaa 💗";
+const MSG2 = "Gửi bạn một vài lời chúc nho nhỏ.\nChúc bạn có một giáng sinh an lành, ấm áp, ngập tràn những yêu thương ♥";
+/* ================================ */
+
+const W = 192, H = 108, CELL = 8;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const off = document.createElement('canvas'); off.width = W; off.height = H;
+const o = off.getContext('2d', { willReadFrequently: true });
+const R = (x, y, w, h, c) => { o.fillStyle = c; o.fillRect(Math.round(x), Math.round(y), w, h); };
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+const snow = Array.from({ length: 90 }, () => ({ x: rnd(0, W), y: rnd(0, H), v: rnd(.08, .3), d: rnd(0, 6) }));
+const lights = Array.from({ length: 34 }, () => {
+  const y = rnd(30, 82), hw = (y - 24) * .34;
+  return { x: 150 + rnd(-hw, hw) * .85, y, p: rnd(0, 6) };
+});
+const sockCol = ['#e23b3b', '#2fa65a', '#e23b3b', '#3b6fe2'];
+const giftCol = ['#d33', '#3a9', '#36d', '#e93', '#93c'];
+
+function scene(t) {
+  // wall + vertical LED stripes
+  R(0, 0, W, H, '#1c0509');
+  for (let x = 0; x < W; x += 4) R(x, 0, 1, 88, '#2a0810');
+  R(0, 88, W, 20, '#0e0306');
+
+  // window
+  R(20, 30, 28, 42, '#b3203a'); R(23, 33, 22, 36, '#142a5a'); R(33, 33, 2, 36, '#b3203a'); R(23, 49, 22, 2, '#b3203a');
+  for (let i = 0; i < 6; i++) R(25 + (i * 7) % 18, 35 + (i * 11) % 30, 1, 1, '#fff');
+
+  // rug
+  o.fillStyle = '#6a1020'; o.beginPath(); o.ellipse(98, 97, 38, 5, 0, 0, 7); o.fill();
+  o.strokeStyle = '#d99a2b'; o.lineWidth = 1; o.stroke();
+
+  // fireplace
+  R(80, 66, 6, 24, '#a02a2a'); R(110, 66, 6, 24, '#a02a2a'); R(86, 66, 24, 24, '#150407');
+  R(76, 62, 44, 4, '#e8c44a'); R(76, 62, 44, 1, '#7fc46a');
+  R(82, 58, 2, 4, '#fff3c0'); R(112, 58, 2, 4, '#fff3c0');
+  R(82, 56, 2, 2, (t / 200 | 0) % 2 ? '#ffb300' : '#ff7a00'); R(112, 56, 2, 2, (t / 230 | 0) % 2 ? '#ffb300' : '#ff7a00');
+  for (let i = 0; i < 4; i++) { R(80 + i * 11 + 1, 66, 3, 5, sockCol[i]); R(80 + i * 11 + 1, 71, 3, 1, '#fff'); }
+  for (let x = 88; x < 108; x++) {
+    const arch = Math.sqrt(Math.max(0, 1 - ((x - 98) / 10) ** 2));
+    const h = (8 + 6 * Math.sin(t / 120 + x * .9) * .5 + 5) * arch;
+    for (let y = 0; y < h; y++) {
+      const k = y / h;
+      o.fillStyle = k < .35 ? '#ffe45a' : k < .7 ? '#ff9a1f' : '#d9341b';
+      o.fillRect(x, 89 - y, 1, 1);
+    }
+  }
+
+  // wreath
+  for (let a = 0; a < 6.3; a += .12) {
+    o.fillStyle = ((a * 5 | 0) % 3) ? '#2f8f4a' : '#7cd06a';
+    o.fillRect(Math.round(98 + Math.cos(a) * 8), Math.round(46 + Math.sin(a) * 8), 3, 3);
+    if (a % .9 < .12) R(98 + Math.cos(a) * 8, 46 + Math.sin(a) * 8, 1, 1, '#e23b3b');
+  }
+  R(95, 54, 3, 5, '#c22'); R(99, 54, 3, 5, '#c22');
+
+  // tree
+  R(148, 82, 4, 6, '#6b3a1a');
+  for (let y = 26; y < 84; y++) {
+    const hw = (y - 24) * .34 + 1;
+    for (let x = -hw; x <= hw; x++) {
+      const edge = (y * 7 + x * 3) % 11 < 2 && Math.abs(x) > hw - 3;
+      o.fillStyle = edge ? '#1f6a35' : (x + y) % 5 ? '#2f9a4a' : '#47b860';
+      o.fillRect(Math.round(150 + x), y, 1, 1);
+    }
+  }
+  for (let k = 0; k < 5; k++) for (let x = -20; x <= 20; x++) {
+    const y = 34 + k * 10 + Math.round(Math.sin(x * .25) * 2) + x * .12, hw = (y - 24) * .34;
+    if (Math.abs(x) < hw) R(150 + x, y, 1, 2, '#d62e4a');
+  }
+  lights.forEach(l => R(l.x, l.y, 2, 2, Math.sin(t / 300 + l.p) > 0 ? ['#ffe45a', '#ff5a5a', '#6ad0ff'][(l.p | 0) % 3] : '#4a3a1a'));
+  const tw = .6 + .4 * Math.sin(t / 260);
+  o.fillStyle = `rgba(255,220,90,${tw})`; o.beginPath(); o.arc(150, 22, 4, 0, 7); o.fill();
+  R(149, 21, 3, 3, '#fff6c0');
+  for (let i = 0; i < 5; i++) { R(132 + i * 7, 83, 6, 6, giftCol[i]); R(134 + i * 7, 83, 2, 6, '#ffe9a0'); }
+
+  // snow
+  snow.forEach(s => {
+    s.y += s.v; s.x += Math.sin(t / 900 + s.d) * .08;
+    if (s.y > H) { s.y = -2; s.x = rnd(0, W); }
+    R(s.x, s.y, 1, 1, s.v > .2 ? '#ffffff' : '#9aa6c8');
+  });
+}
+
+function draw(t) {
+  scene(t);
+  const d = o.getImageData(0, 0, W, H).data;
+  ctx.fillStyle = '#07020a'; ctx.fillRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2], m = Math.max(r, g, b);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.beginPath(); ctx.arc(x * CELL + CELL / 2, y * CELL + CELL / 2, m > 90 ? 3.3 : 2.6, 0, 7); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(10px)'; ctx.globalAlpha = .45;
+  ctx.drawImage(off, 0, 0, cv.width, cv.height);
+  ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// thiệp
+const note = document.getElementById('note');
+const type = (el, s, cb) => { el.textContent = ''; let i = 0; const chars = [...s];
+  (function n() { el.textContent += chars[i++] ?? ''; i <= chars.length ? setTimeout(n, 35) : cb && cb(); })(); };
+document.getElementById('open').onclick = () => {
+  note.classList.add('on'); type(t1, MSG1, () => type(t2, MSG2));
+};
+document.getElementById('close').onclick = () => note.classList.remove('on');
+</script>
+</body>
+</html>
